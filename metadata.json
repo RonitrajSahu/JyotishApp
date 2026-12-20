@@ -1,0 +1,6 @@
+{
+  "name": "JyotishStudio",
+  "description": "AI-powered Vedic astrology Kundli workbench with a Swiss Ephemeris client abstraction, interactive North and South Indian SVG charts, and cached structured readings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
