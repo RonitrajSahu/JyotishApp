@@ -209,3 +209,51 @@ export function getPlanetDisplay(planetId: string, defaultName: string, defaultA
   }
   return { name: defaultName, abbr: defaultAbbr };
 }
+
+export interface PlaceSearchParamsResult {
+  valid: boolean;
+  query: string;
+  count: number;
+  error?: string;
+}
+
+export function validatePlaceSearchParams(
+  rawQ: unknown,
+  rawCount: unknown
+): PlaceSearchParamsResult {
+  const query = typeof rawQ === 'string' ? rawQ.trim() : '';
+  if (query.length < 2 || query.length > 120) {
+    return {
+      valid: false,
+      query,
+      count: 6,
+      error: 'Query parameter "q" must be between 2 and 120 characters.',
+    };
+  }
+
+  let count = 6;
+  if (rawCount !== undefined && rawCount !== null && rawCount !== '') {
+    const str = String(rawCount).trim();
+    if (!/^\d+$/.test(str)) {
+      return {
+        valid: false,
+        query,
+        count: 6,
+        error: 'Query parameter "count" must be an integer between 1 and 10.',
+      };
+    }
+    const parsed = Number(str);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 10) {
+      return {
+        valid: false,
+        query,
+        count: 6,
+        error: 'Query parameter "count" must be an integer between 1 and 10.',
+      };
+    }
+    count = parsed;
+  }
+
+  return { valid: true, query, count };
+}
+

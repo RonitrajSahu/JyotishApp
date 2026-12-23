@@ -13,6 +13,12 @@ export interface UILabels {
   dateLabel: string;
   timeLabel: string;
   placeLabel: string;
+  placeSearchHint: string;
+  searchPlaceBtn: string;
+  searchingPlaces: string;
+  noPlacesFound: string;
+  placeSearchError: string;
+  clearSearchLabel: string;
   presetLabel: string;
   selectPreset: string;
   latitudeLabel: string;
@@ -94,6 +100,12 @@ export const UI_LABELS: Record<AppLanguage, UILabels> = {
     dateLabel: 'Date of Birth',
     timeLabel: 'Time of Birth (24h)',
     placeLabel: 'Birth Place',
+    placeSearchHint: 'Type 2+ chars to search coordinates & timezone.',
+    searchPlaceBtn: 'Search',
+    searchingPlaces: 'Searching locations...',
+    noPlacesFound: 'No matching places found. Enter coordinates manually below.',
+    placeSearchError: 'Location lookup unavailable. Enter coordinates manually or choose a preset.',
+    clearSearchLabel: 'Close place results',
     presetLabel: 'Quick City Preset',
     selectPreset: 'Choose a city...',
     latitudeLabel: 'Latitude',
@@ -179,6 +191,12 @@ export const UI_LABELS: Record<AppLanguage, UILabels> = {
     dateLabel: 'जन्म तिथि',
     timeLabel: 'जन्म समय (24 घंटे)',
     placeLabel: 'जन्म स्थान',
+    placeSearchHint: 'निर्देशांक, ऊँचाई और समय क्षेत्र खोजने हेतु कम से कम 2 अक्षर लिखें।',
+    searchPlaceBtn: 'खोजें',
+    searchingPlaces: 'स्थान खोजे जा रहे हैं...',
+    noPlacesFound: 'कोई मिलता स्थान नहीं मिला। नीचे निर्देशांक स्वयं दर्ज करें।',
+    placeSearchError: 'स्थान खोज सेवा अनुपलब्ध है। निर्देशांक स्वयं दर्ज करें या शहर चुनें।',
+    clearSearchLabel: 'परिणाम बंद करें',
     presetLabel: 'प्रमुख शहर चुनें',
     selectPreset: 'शहर चुनें...',
     latitudeLabel: 'अक्षांश',

@@ -174,6 +174,45 @@ Return a JSON payload with an HTTP 4xx or 5xx status code:
 
 ---
 
+## Place Search Endpoint (`GET /v1/places/search`)
+
+Searches the Open-Meteo Geocoding API and returns validated matches containing geographic coordinates, elevation (meters), and IANA timezone.
+
+```
+GET {LOCAL_EPHEMERIS_URL}/v1/places/search?q=<place>&count=<1..10>
+```
+
+| Query Param | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `q` | `string` | Yes | 2–120 characters |
+| `count` | `integer` | No | 1–10 (default `6`) |
+
+### Response Body (`200 OK`)
+
+```json
+{
+  "query": "Varanasi",
+  "results": [
+    {
+      "name": "Varanasi",
+      "admin1": "Uttar Pradesh",
+      "country": "India",
+      "country_code": "IN",
+      "label": "Varanasi, Uttar Pradesh, India",
+      "latitude": 25.31668,
+      "longitude": 83.01041,
+      "altitude": 86.0,
+      "timezone": "Asia/Kolkata",
+      "source": "open-meteo"
+    }
+  ]
+}
+```
+
+When `EPHEMERIS_MODE=mock`, JyotishStudio queries the Open-Meteo Geocoding API directly (`https://geocoding-api.open-meteo.com/v1/search`) and normalizes its output to this exact schema. When `EPHEMERIS_MODE=remote`, JyotishStudio proxies requests to `{LOCAL_EPHEMERIS_URL}/v1/places/search`.
+
+---
+
 ## Environment Variables for JyotishStudio
 
 ```bash

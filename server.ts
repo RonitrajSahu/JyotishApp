@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { Request, Response } from 'express';
+import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +14,7 @@ import {
   ChartPayload,
   ReadingFocus,
 } from './src/types/jyotish';
-import { buildChartKey, validateBirthInput } from './src/utils/formatting';
+import { buildChartKey, validateBirthInput, validatePlaceSearchParams } from './src/utils/formatting';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -77,6 +78,25 @@ async function startServer() {
       cache_stats: sharedCache.getStats(),
     });
   });
+
+  const handlePlacesSearch = async (req: Request, res: Response) => {
+    const validation = validatePlaceSearchParams(req.query.q, req.query.count);
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    try {
+      const result = await sharedEphemerisClient.searchPlaces(validation.query, validation.count);
+      res.json(result);
+    } catch (err) {
+      const safe = formatSafeError(err);
+      res.status(safe.status).json({ error: safe.message });
+    }
+  };
+
+  app.get('/v1/places/search', handlePlacesSearch);
+  app.get('/api/places/search', handlePlacesSearch);
 
   app.post('/api/charts/kundli', async (req: Request, res: Response) => {
     const raw = req.body as Partial<BirthInput> | undefined;
@@ -253,13 +273,20 @@ async function startServer() {
     }
   });
 
+  // Create shared HTTP server so Vite middleware attaches cleanly to port 3000
+  const httpServer = http.createServer(app);
+
   // Mount Vite middleware in development, or static dist in production
   const isProd = process.env.NODE_ENV === 'production';
   const distPath = path.resolve(__dirname, 'dist');
 
   if (!isProd) {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: { server: httpServer },
+        watch: null,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -270,7 +297,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(
       `JyotishStudio listening on http://localhost:${PORT} (ephe_mode=${sharedEphemerisClient.getMode()})`
     );

@@ -96,3 +96,76 @@ test('JyotishCache tracks reading hits, misses, and distinct keys', () => {
   assert.equal(stats.reading_hits, 1);
   assert.equal(stats.reading_entries, 1);
 });
+
+test('EphemerisClient.searchPlaces proxies remote /v1/places/search with validated payload', async () => {
+  let requestedUrl = '';
+  const fakeFetch: typeof fetch = async (input) => {
+    requestedUrl = String(input);
+    return new Response(
+      JSON.stringify({
+        query: 'Varanasi',
+        results: [
+          {
+            name: 'Varanasi',
+            admin1: 'Uttar Pradesh',
+            country: 'India',
+            country_code: 'IN',
+            label: 'Varanasi, Uttar Pradesh, India',
+            latitude: 25.31668,
+            longitude: 83.01041,
+            altitude: 86.0,
+            timezone: 'Asia/Kolkata',
+            source: 'open-meteo',
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const client = new EphemerisClient({
+    mode: 'remote',
+    remoteUrl: 'http://localhost:8000',
+    fetchImpl: fakeFetch,
+  });
+
+  const data = await client.searchPlaces('Varanasi', 4);
+  assert.equal(requestedUrl, 'http://localhost:8000/v1/places/search?q=Varanasi&count=4');
+  assert.equal(data.query, 'Varanasi');
+  assert.equal(data.results.length, 1);
+  assert.equal(data.results[0].altitude, 86);
+  assert.equal(data.results[0].timezone, 'Asia/Kolkata');
+  assert.equal(data.results[0].source, 'open-meteo');
+});
+
+test('EphemerisClient.searchPlaces normalizes Open-Meteo geocoding responses in mock mode', async () => {
+  let requestedUrl = '';
+  const fakeFetch: typeof fetch = async (input) => {
+    requestedUrl = String(input);
+    return new Response(
+      JSON.stringify({
+        results: [
+          {
+            name: 'Varanasi',
+            admin1: 'Uttar Pradesh',
+            country: 'India',
+            country_code: 'IN',
+            latitude: 25.31668,
+            longitude: 83.01041,
+            elevation: 86.0,
+            timezone: 'Asia/Kolkata',
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const client = new EphemerisClient({ mode: 'mock', fetchImpl: fakeFetch });
+  const data = await client.searchPlaces('Varanasi', 6);
+  assert.match(requestedUrl, /^https:\/\/geocoding-api\.open-meteo\.com\/v1\/search/);
+  assert.equal(data.query, 'Varanasi');
+  assert.equal(data.results[0].label, 'Varanasi, Uttar Pradesh, India');
+  assert.equal(data.results[0].altitude, 86);
+  assert.equal(data.results[0].source, 'open-meteo');
+});

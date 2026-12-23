@@ -245,3 +245,22 @@ export interface CacheStats {
   reading_misses: number;
   reading_entries: number;
 }
+
+export interface PlaceSearchResult {
+  name: string;
+  admin1: string;
+  country: string;
+  country_code: string;
+  label: string;
+  latitude: number;
+  longitude: number;
+  altitude: number;
+  timezone: string;
+  source: string;
+}
+
+export interface PlaceSearchResponse {
+  query: string;
+  results: PlaceSearchResult[];
+}
+

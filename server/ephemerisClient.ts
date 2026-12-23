@@ -7,6 +7,8 @@ import {
   EphemerisMode,
   HouseInfo,
   NAKSHATRAS,
+  PlaceSearchResponse,
+  PlaceSearchResult,
   PlanetPosition,
   RASHIS,
   TransitNote,
@@ -15,6 +17,7 @@ import {
   buildChartKey,
   getHouseRashiIndex,
   getWholeSignHouse,
+  isValidTimezone,
   longitudeToPlacement,
   normalizeDegrees,
 } from '../src/utils/formatting';
@@ -300,6 +303,63 @@ function assertValidChartPayload(data: unknown): ChartPayload {
   return data as ChartPayload;
 }
 
+const OPEN_METEO_GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+
+function sanitizePlaceResult(raw: unknown, fallbackSource: string): PlaceSearchResult | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const name = typeof r.name === 'string' ? r.name.trim() : '';
+  const lat = Number(r.latitude);
+  const lon = Number(r.longitude);
+  if (!name || !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+    return null;
+  }
+
+  const admin1 = typeof r.admin1 === 'string' ? r.admin1.trim() : '';
+  const country = typeof r.country === 'string' ? r.country.trim() : '';
+  const countryCode = typeof r.country_code === 'string' ? r.country_code.trim().toUpperCase() : '';
+  const rawElevation = r.altitude !== undefined ? r.altitude : r.elevation;
+  const parsedAlt = Number(rawElevation);
+  const altitude =
+    Number.isFinite(parsedAlt) && parsedAlt >= -500 && parsedAlt <= 10000
+      ? Number(parsedAlt.toFixed(1))
+      : 0;
+  const rawTz = typeof r.timezone === 'string' ? r.timezone.trim() : '';
+  const timezone = rawTz && isValidTimezone(rawTz) ? rawTz : 'UTC';
+  const labelParts = [name, admin1, country].filter(Boolean);
+  const label =
+    typeof r.label === 'string' && r.label.trim() ? r.label.trim() : labelParts.join(', ');
+  const source = typeof r.source === 'string' && r.source.trim() ? r.source.trim() : fallbackSource;
+
+  return {
+    name,
+    admin1,
+    country,
+    country_code: countryCode,
+    label,
+    latitude: Number(lat.toFixed(5)),
+    longitude: Number(lon.toFixed(5)),
+    altitude,
+    timezone,
+    source,
+  };
+}
+
+function assertValidPlaceSearchResponse(data: unknown, fallbackQuery: string): PlaceSearchResponse {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Place search service returned a non-object JSON response.');
+  }
+  const obj = data as Record<string, unknown>;
+  const rawResults = Array.isArray(obj.results) ? obj.results : [];
+  const results = rawResults
+    .map((item) => sanitizePlaceResult(item, 'open-meteo'))
+    .filter((item): item is PlaceSearchResult => item !== null);
+  return {
+    query: typeof obj.query === 'string' ? obj.query : fallbackQuery,
+    results,
+  };
+}
+
 export interface EphemerisClientConfig {
   mode: EphemerisMode;
   remoteUrl: string;
@@ -381,6 +441,57 @@ export class EphemerisClient {
       ...validated,
       ephe_mode: 'remote',
     };
+  }
+
+  async searchPlaces(query: string, count = 6): Promise<PlaceSearchResponse> {
+    if (this.mode === 'remote') {
+      const baseUrl = validateRemoteUrl(this.remoteUrl);
+      const endpoint = new URL('/v1/places/search', baseUrl);
+      endpoint.searchParams.set('q', query);
+      endpoint.searchParams.set('count', String(count));
+
+      const response = await this.fetchImpl(endpoint.toString(), {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+
+      if (!response.ok) {
+        let detail = '';
+        try {
+          const errBody = (await response.json()) as { detail?: string; error?: string };
+          detail = errBody.detail || errBody.error || '';
+        } catch {
+          // Ignore body parse errors
+        }
+        throw new Error(
+          `Local place search service returned HTTP ${response.status}${detail ? `: ${detail}` : ''}.`
+        );
+      }
+
+      const json = await response.json();
+      return assertValidPlaceSearchResponse(json, query);
+    }
+
+    // In mock/standalone mode, query Open-Meteo Geocoding API directly and normalize to the contract shape
+    const openMeteoUrl = new URL(OPEN_METEO_GEOCODING_URL);
+    openMeteoUrl.searchParams.set('name', query);
+    openMeteoUrl.searchParams.set('count', String(count));
+    openMeteoUrl.searchParams.set('language', 'en');
+    openMeteoUrl.searchParams.set('format', 'json');
+
+    const response = await this.fetchImpl(openMeteoUrl.toString(), {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Open-Meteo Geocoding API returned HTTP ${response.status}.`);
+    }
+
+    const json = await response.json();
+    return assertValidPlaceSearchResponse(json, query);
   }
 }
 

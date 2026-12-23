@@ -9,6 +9,7 @@ import {
   longitudeToPlacement,
   normalizeDegrees,
   validateBirthInput,
+  validatePlaceSearchParams,
 } from './formatting';
 
 test('normalizeDegrees wraps negative and >360 angles cleanly', () => {
@@ -99,4 +100,22 @@ test('validateBirthInput accepts valid input and rejects invalid bounds', () => 
   assert.ok(invalid.errors.altitude);
   assert.ok(invalid.errors.timezone);
   assert.ok(invalid.errors.ayanamsa);
+});
+
+test('validatePlaceSearchParams validates q length and count bounds', () => {
+  const okDefault = validatePlaceSearchParams('Varanasi', undefined);
+  assert.equal(okDefault.valid, true);
+  assert.equal(okDefault.query, 'Varanasi');
+  assert.equal(okDefault.count, 6);
+
+  const okCustom = validatePlaceSearchParams('  New Delhi  ', '3');
+  assert.equal(okCustom.valid, true);
+  assert.equal(okCustom.query, 'New Delhi');
+  assert.equal(okCustom.count, 3);
+
+  assert.equal(validatePlaceSearchParams('A', '5').valid, false);
+  assert.equal(validatePlaceSearchParams('a'.repeat(121), '5').valid, false);
+  assert.equal(validatePlaceSearchParams('Varanasi', '0').valid, false);
+  assert.equal(validatePlaceSearchParams('Varanasi', '11').valid, false);
+  assert.equal(validatePlaceSearchParams('Varanasi', '3.5').valid, false);
 });
